@@ -1,0 +1,54 @@
+name: Build Release APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Build Release APK
+        run: gradle assembleRelease --no-daemon
+
+      - name: Rename Release APK
+        run: |
+          mkdir -p release-output
+          cp app/build/outputs/apk/release/app-release-unsigned.apk release-output/OdinHubPro-v2.0-release.apk || cp app/build/outputs/apk/release/app-release.apk release-output/OdinHubPro-v2.0-release.apk
+
+      - name: Upload Release APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OdinHubPro-Release-APK
+          path: release-output/OdinHubPro-v2.0-release.apk
+
+      - name: Publish to GitHub Release
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.0.0-release
+          name: "Odin Hub Pro v2.0 (Release APK)"
+          body: "Automated Release APK build for Odin Hub Pro by SuperUser (King)."
+          files: release-output/OdinHubPro-v2.0-release.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
