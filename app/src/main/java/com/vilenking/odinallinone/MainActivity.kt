@@ -19,6 +19,8 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import java.io.BufferedReader
+import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStreamReader
 import kotlin.concurrent.thread
 
@@ -60,15 +62,13 @@ class MainActivity : AppCompatActivity() {
                     }
                     if (granted && device != null) {
                         connectedDevice = device
-                        tvDeviceStatus.text = "Status: ADDED! (Samsung ${device.productId})"
+                        tvDeviceStatus.text = "Status: ADDED! (Samsung PID:${device.productId})"
                         appendLog("<ID:0/001> Added!! (VID:${device.vendorId} PID:${device.productId})")
                     } else {
                         appendLog("<ERR> USB permission denied.")
                     }
                 }
-                UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
-                    scanUsbDevices()
-                }
+                UsbManager.ACTION_USB_DEVICE_ATTACHED -> scanUsbDevices()
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> {
                     connectedDevice = null
                     tvDeviceStatus.text = "Status: Waiting for Download Mode (OTG)..."
@@ -192,64 +192,165 @@ class MainActivity : AppCompatActivity() {
         isFlashing = true
         btnStartFlash.isEnabled = false
         btnReset.isEnabled = false
-        updateProgress(5, "CHECKING HEIMDALL ENGINE...")
-        appendLog("<ID:0/001> Checking heimdall / root bridge...")
+        updateProgress(5, "PREPARING WORKSPACE...")
+        appendLog("<ID:0/001> Initializing real flash engine...")
 
         thread {
+            val workDir = File(cacheDir, "odin_flash")
             try {
-                // Check if heimdall exists in system/termux/su environment
-                val checkCmd = arrayOf("su", "-c", "which heimdall || [ -f /data/data/com.termux/files/usr/bin/heimdall ] && echo FOUND")
-                val checkProc = Runtime.getRuntime().exec(checkCmd)
-                val checkOut = BufferedReader(InputStreamReader(checkProc.inputStream)).readText().trim()
-                checkProc.waitFor()
+                if (workDir.exists()) workDir.deleteRecursively()
+                workDir.mkdirs()
 
-                if (checkOut.isEmpty()) {
-                    runOnUiThread {
-                        appendLog("<ERR> 'heimdall' binary not found!")
-                        appendLog("<OSM> Fix: Termux mein 'pkg install heimdall' chalao ya binary ko app mein bundle karo.")
-                        updateProgress(0, "MISSING BINARY")
-                        isFlashing = false
-                        btnStartFlash.isEnabled = true
-                        btnReset.isEnabled = true
-                    }
+                // 1. Locate heimdall binary
+                val findBinCmd = arrayOf("su", "-c", "command -v heimdall || ls /data/data/com.termux/files/usr/bin/heimdall 2>/dev/null")
+                val binProc = Runtime.getRuntime().exec(findBinCmd)
+                val heimdallPath = BufferedReader(InputStreamReader(binProc.inputStream)).readText().trim().lines().firstOrNull().orEmpty()
+                binProc.waitFor()
+
+                if (heimdallPath.isEmpty()) {
+                    failFlash("<ERR> 'heimdall' not found! Run: pkg install heimdall in Termux.")
                     return@thread
                 }
 
-                runOnUiThread {
-                    updateProgress(15, "HEIMDALL DETECTED")
-                    appendLog("<ID:0/001> Heimdall found! Checking target device...")
+                // 2. Copy and extract selected files
+                val partitionArgs = mutableListOf<String>()
+                var idx = 0
+                val total = selectedFiles.size
+                for ((slot, uri) in selectedFiles) {
+                    idx++
+                    val fileName = getFileName(uri)
+                    runOnUiThread {
+                        updateProgress(10 + (idx * 25 / total), "EXTRACTING $slot...")
+                        appendLog("<OSM> [$slot] Copying $fileName...")
+                    }
+
+                    val targetFile = File(workDir, fileName)
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        FileOutputStream(targetFile).use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+
+                    if (fileName.endsWith(".tar", true) || fileName.endsWith(".tar.md5", true)) {
+                        val extractDir = File(workDir, slot)
+                        extractDir.mkdirs()
+                        val tarCmd = arrayOf("su", "-c", "tar -xf \"${targetFile.absolutePath}\" -C \"${extractDir.absolutePath}\"")
+                        val tarProc = Runtime.getRuntime().exec(tarCmd)
+                        tarProc.waitFor()
+
+                        extractDir.listFiles()?.forEach { extracted ->
+                            val extName = extracted.name.lowercase()
+                            if (extName.endsWith(".img") || extName.endsWith(".bin")) {
+                                val partName = mapFileToPartition(extracted.name)
+                                if (partName != null) {
+                                    partitionArgs.add("--$partName")
+                                    partitionArgs.add("\"${extracted.absolutePath}\"")
+                                    runOnUiThread { appendLog("<OSM> Mapped ${extracted.name} -> $partName") }
+                                }
+                            }
+                        }
+                    } else if (fileName.endsWith(".img", true) || fileName.endsWith(".bin", true)) {
+                        val partName = mapFileToPartition(fileName)
+                        if (partName != null) {
+                            partitionArgs.add("--$partName")
+                            partitionArgs.add("\"${targetFile.absolutePath}\"")
+                        }
+                    }
                 }
 
-                // Real Heimdall handshake (detect)
-                val detectCmd = arrayOf("su", "-c", "heimdall detect")
-                val detectProc = Runtime.getRuntime().exec(detectCmd)
-                val detectOut = BufferedReader(InputStreamReader(detectProc.inputStream)).readText().trim()
-                val detectErr = BufferedReader(InputStreamReader(detectProc.errorStream)).readText().trim()
-                val exitCode = detectProc.waitFor()
+                if (partitionArgs.isEmpty()) {
+                    failFlash("<ERR> No flashable .img/.bin partitions found in selected files.")
+                    return@thread
+                }
+
+                // 3. Build and execute real heimdall flash command
+                val noRebootFlag = if (autoReboot) "" else "--no-reboot"
+                val flashCmdStr = "$heimdallPath flash ${partitionArgs.joinToString(" ")} $noRebootFlag".trim()
+
+                runOnUiThread {
+                    updateProgress(45, "FLASHING VIA HEIMDALL...")
+                    appendLog("<ID:0/001> Running: $flashCmdStr")
+                }
+
+                val proc = Runtime.getRuntime().exec(arrayOf("su", "-c", flashCmdStr))
+                val reader = BufferedReader(InputStreamReader(proc.inputStream))
+                val errReader = BufferedReader(InputStreamReader(proc.errorStream))
+
+                var currentPercent = 45
+                var line: String?
+                while (reader.readLine().also { line = it } != null) {
+                    val outLine = line ?: continue
+                    val match = Regex("(\\d{1,3})%").find(outLine)
+                    if (match != null) {
+                        val pct = match.groupValues[1].toIntOrNull()?.coerceIn(0, 100) ?: currentPercent
+                        currentPercent = pct
+                    } else if (currentPercent < 95) {
+                        currentPercent += 2
+                    }
+                    runOnUiThread {
+                        updateProgress(currentPercent, "FLASHING...")
+                        appendLog("<ID:0/001> $outLine")
+                    }
+                }
+
+                var errLine: String?
+                while (errReader.readLine().also { errLine = it } != null) {
+                    val eOut = errLine ?: continue
+                    runOnUiThread { appendLog("<ERR> $eOut") }
+                }
+
+                val exitCode = proc.waitFor()
+                workDir.deleteRecursively()
 
                 runOnUiThread {
                     if (exitCode == 0) {
-                        updateProgress(30, "DEVICE HANDSHAKE OK")
-                        appendLog("<ID:0/001> $detectOut")
-                        appendLog("<OSM> Handshake successful! AutoReboot=$autoReboot")
-                        appendLog("<OSM> Ab .tar.md5 extract karke exact partition (.img) command ready hai.")
+                        updateProgress(100, "PASS!")
+                        appendLog("<OSM> All threads completed. (PASS 1 / FAIL 0)")
+                        Toast.makeText(this@MainActivity, "Flash PASS (100%)", Toast.LENGTH_LONG).show()
                     } else {
-                        updateProgress(0, "HANDSHAKE FAILED")
-                        appendLog("<ERR> heimdall detect failed: $detectErr $detectOut")
+                        updateProgress(0, "FAIL (code $exitCode)")
+                        appendLog("<OSM> All threads completed. (PASS 0 / FAIL 1)")
                     }
                     isFlashing = false
                     btnStartFlash.isEnabled = true
                     btnReset.isEnabled = true
                 }
             } catch (e: Exception) {
-                runOnUiThread {
-                    appendLog("<ERR> Execution error: ${e.message}")
-                    updateProgress(0, "ERROR")
-                    isFlashing = false
-                    btnStartFlash.isEnabled = true
-                    btnReset.isEnabled = true
-                }
+                workDir.deleteRecursively()
+                failFlash("<ERR> Flash exception: ${e.message}")
             }
+        }
+    }
+
+    private fun mapFileToPartition(fileName: String): String? {
+        val clean = fileName.lowercase()
+            .removeSuffix(".lz4")
+            .removeSuffix(".img")
+            .removeSuffix(".bin")
+        return when {
+            clean == "boot" -> "BOOT"
+            clean == "recovery" -> "RECOVERY"
+            clean == "system" -> "SYSTEM"
+            clean == "super" -> "SUPER"
+            clean == "vendor" -> "VENDOR"
+            clean == "userdata" -> "USERDATA"
+            clean == "cache" -> "CACHE"
+            clean == "dtbo" -> "DTBO"
+            clean == "vbmeta" -> "VBMETA"
+            clean == "modem" -> "RADIO"
+            clean == "sboot" -> "BOOTLOADER"
+            clean == "param" -> "PARAM"
+            else -> null
+        }
+    }
+
+    private fun failFlash(message: String) {
+        runOnUiThread {
+            appendLog(message)
+            updateProgress(0, "FAILED")
+            isFlashing = false
+            btnStartFlash.isEnabled = true
+            btnReset.isEnabled = true
         }
     }
 
