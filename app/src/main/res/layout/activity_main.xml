@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#121212"
@@ -29,104 +28,90 @@
             android:textSize="14sp" />
 
         <!-- Lesson Control Panel -->
-        <com.google.android.material.card.MaterialCardView
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            app:cardBackgroundColor="#1E1E1E"
-            app:cardCornerRadius="12dp"
-            app:strokeColor="#333333"
-            app:strokeWidth="1dp">
+            android:background="#1E1E1E"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Lesson &amp; Session Control"
+                android:textColor="#BB86FC"
+                android:textSize="18sp"
+                android:textStyle="bold" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
+                android:layout_marginTop="16dp"
+                android:orientation="horizontal">
 
-                <TextView
-                    android:layout_width="wrap_content"
+                <Button
+                    android:id="@+id/btnStartLesson"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:text="Lesson &amp; Session Control"
-                    android:textColor="#BB86FC"
-                    android:textSize="18sp"
+                    android:layout_weight="1"
+                    android:backgroundTint="#03DAC5"
+                    android:text="Start Lesson"
+                    android:textColor="#000000"
                     android:textStyle="bold" />
 
-                <LinearLayout
-                    android:layout_width="match_parent"
+                <Space
+                    android:layout_width="16dp"
+                    android:layout_height="wrap_content" />
+
+                <Button
+                    android:id="@+id/btnPauseLesson"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:orientation="horizontal">
+                    android:layout_weight="1"
+                    android:backgroundTint="#CF6679"
+                    android:text="Pause Session"
+                    android:textColor="#FFFFFF" />
 
-                    <Button
-                        android:id="@+id/btnStartLesson"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Start Lesson"
-                        android:backgroundTint="#03DAC5"
-                        android:textColor="#000000"
-                        android:textStyle="bold" />
-
-                    <Space
-                        android:layout_width="16dp"
-                        android:layout_height="wrap_content" />
-
-                    <Button
-                        android:id="@+id/btnPauseLesson"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Pause Session"
-                        android:backgroundTint="#CF6679"
-                        android:textColor="#FFFFFF" />
-
-                </LinearLayout>
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
 
         <!-- System Status Panel -->
-        <com.google.android.material.card.MaterialCardView
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            app:cardBackgroundColor="#1E1E1E"
-            app:cardCornerRadius="12dp"
-            app:strokeColor="#333333"
-            app:strokeWidth="1dp">
+            android:background="#1E1E1E"
+            android:orientation="vertical"
+            android:padding="16dp">
 
-            <LinearLayout
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Quick Actions"
+                android:textColor="#BB86FC"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnRunDiagnostics"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
+                android:layout_marginTop="16dp"
+                android:backgroundTint="#2C2C2C"
+                android:text="Run Hub Diagnostics"
+                android:textColor="#FFFFFF" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Quick Actions"
-                    android:textColor="#BB86FC"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
+            <Button
+                android:id="@+id/btnSyncData"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:backgroundTint="#2C2C2C"
+                android:text="Sync Preferences"
+                android:textColor="#FFFFFF" />
 
-                <Button
-                    android:id="@+id/btnRunDiagnostics"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:text="Run Hub Diagnostics"
-                    app:backgroundTint="#2C2C2C" />
-
-                <Button
-                    android:id="@+id/btnSyncData"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Sync Preferences"
-                    app:backgroundTint="#2C2C2C" />
-
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
 
     </LinearLayout>
 </ScrollView>
