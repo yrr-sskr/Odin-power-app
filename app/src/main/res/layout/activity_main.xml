@@ -2,8 +2,8 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#121212"
-    android:padding="16dp">
+    android:background="#0D0D0D"
+    android:padding="14dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -14,103 +14,320 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Odin Hub Pro v2.0"
+            android:text="Odin Hub Pro"
             android:textColor="#FFFFFF"
-            android:textSize="26sp"
+            android:textSize="24sp"
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/tvDeviceStatus"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="24dp"
-            android:text="Command Center &amp; Modules"
-            android:textColor="#B0B0B0"
-            android:textSize="14sp" />
+            android:layout_marginBottom="16dp"
+            android:text="Status: Ready | Mode: Download (OTG)"
+            android:textColor="#03DAC5"
+            android:textSize="13sp" />
 
-        <!-- Lesson Control Panel -->
+        <!-- Firmware Files Section -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:background="#1E1E1E"
+            android:layout_marginBottom="14dp"
+            android:background="#1A1A1A"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:padding="12dp">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Lesson &amp; Session Control"
+                android:layout_marginBottom="10dp"
+                android:text="FIRMWARE SLOTS"
                 android:textColor="#BB86FC"
-                android:textSize="18sp"
+                android:textSize="13sp"
                 android:textStyle="bold" />
+
+            <!-- BL -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <Button
+                    android:id="@+id/btnBL"
+                    android:layout_width="95dp"
+                    android:layout_height="44dp"
+                    android:backgroundTint="#2D2D2D"
+                    android:text="BL"
+                    android:textColor="#FFFFFF" />
+                <TextView
+                    android:id="@+id/tvBL"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:ellipsize="middle"
+                    android:singleLine="true"
+                    android:text="No file selected"
+                    android:textColor="#9E9E9E"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- AP -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <Button
+                    android:id="@+id/btnAP"
+                    android:layout_width="95dp"
+                    android:layout_height="44dp"
+                    android:backgroundTint="#2D2D2D"
+                    android:text="AP"
+                    android:textColor="#FFFFFF" />
+                <TextView
+                    android:id="@+id/tvAP"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:ellipsize="middle"
+                    android:singleLine="true"
+                    android:text="No file selected"
+                    android:textColor="#9E9E9E"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- CP -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <Button
+                    android:id="@+id/btnCP"
+                    android:layout_width="95dp"
+                    android:layout_height="44dp"
+                    android:backgroundTint="#2D2D2D"
+                    android:text="CP"
+                    android:textColor="#FFFFFF" />
+                <TextView
+                    android:id="@+id/tvCP"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:ellipsize="middle"
+                    android:singleLine="true"
+                    android:text="No file selected"
+                    android:textColor="#9E9E9E"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- CSC -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <Button
+                    android:id="@+id/btnCSC"
+                    android:layout_width="95dp"
+                    android:layout_height="44dp"
+                    android:backgroundTint="#2D2D2D"
+                    android:text="CSC"
+                    android:textColor="#FFFFFF" />
+                <TextView
+                    android:id="@+id/tvCSC"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:ellipsize="middle"
+                    android:singleLine="true"
+                    android:text="No file selected"
+                    android:textColor="#9E9E9E"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- USERDATA -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <Button
+                    android:id="@+id/btnUSERDATA"
+                    android:layout_width="95dp"
+                    android:layout_height="44dp"
+                    android:backgroundTint="#2D2D2D"
+                    android:text="USERDATA"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp" />
+                <TextView
+                    android:id="@+id/tvUSERDATA"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:ellipsize="middle"
+                    android:singleLine="true"
+                    android:text="No file selected"
+                    android:textColor="#9E9E9E"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Odin Options -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            android:background="#1A1A1A"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:text="OPTIONS"
+                android:textColor="#BB86FC"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <CheckBox
+                android:id="@+id/cbAutoReboot"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="Auto Reboot"
+                android:textColor="#FFFFFF" />
+
+            <CheckBox
+                android:id="@+id/cbFResetTime"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="F. Reset Time"
+                android:textColor="#FFFFFF" />
+
+            <CheckBox
+                android:id="@+id/cbRePartition"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Re-Partition"
+                android:textColor="#CF6679" />
+        </LinearLayout>
+
+        <!-- Flash Progress Panel -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            android:background="#1A1A1A"
+            android:orientation="vertical"
+            android:padding="12dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginBottom="6dp"
+                android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <Button
-                    android:id="@+id/btnStartLesson"
+                <TextView
+                    android:id="@+id/tvFlashStage"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:backgroundTint="#03DAC5"
-                    android:text="Start Lesson"
-                    android:textColor="#000000"
+                    android:text="IDLE"
+                    android:textColor="#03DAC5"
+                    android:textSize="12sp"
                     android:textStyle="bold" />
 
-                <Space
-                    android:layout_width="16dp"
-                    android:layout_height="wrap_content" />
-
-                <Button
-                    android:id="@+id/btnPauseLesson"
-                    android:layout_width="0dp"
+                <TextView
+                    android:id="@+id/tvFlashPercent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:backgroundTint="#CF6679"
-                    android:text="Pause Session"
-                    android:textColor="#FFFFFF" />
-
+                    android:text="0%"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
             </LinearLayout>
+
+            <ProgressBar
+                android:id="@+id/pbFlashProgress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="12dp"
+                android:max="100"
+                android:progress="0"
+                android:progressTint="#03DAC5"
+                android:progressBackgroundTint="#333333" />
         </LinearLayout>
 
-        <!-- System Status Panel -->
+        <!-- Action Buttons -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:background="#1E1E1E"
+            android:layout_marginBottom="14dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnReset"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:backgroundTint="#333333"
+                android:text="RESET"
+                android:textColor="#FFFFFF" />
+
+            <Space
+                android:layout_width="12dp"
+                android:layout_height="wrap_content" />
+
+            <Button
+                android:id="@+id/btnStartFlash"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1.5"
+                android:backgroundTint="#03DAC5"
+                android:text="START FLASH"
+                android:textColor="#000000"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Log Console -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#000000"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:padding="10dp">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Quick Actions"
-                android:textColor="#BB86FC"
-                android:textSize="18sp"
+                android:layout_marginBottom="4dp"
+                android:text="LOG OUTPUT"
+                android:textColor="#03DAC5"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
-            <Button
-                android:id="@+id/btnRunDiagnostics"
+            <TextView
+                android:id="@+id/tvLogConsole"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:backgroundTint="#2C2C2C"
-                android:text="Run Hub Diagnostics"
-                android:textColor="#FFFFFF" />
-
-            <Button
-                android:id="@+id/btnSyncData"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:backgroundTint="#2C2C2C"
-                android:text="Sync Preferences"
-                android:textColor="#FFFFFF" />
-
+                android:fontFamily="monospace"
+                android:minHeight="110dp"
+                android:text="&lt;OSM&gt; Odin engine ready.\n&lt;OSM&gt; Select firmware files (BL/AP/CP/CSC) to begin."
+                android:textColor="#00FF66"
+                android:textSize="11sp" />
         </LinearLayout>
 
     </LinearLayout>
