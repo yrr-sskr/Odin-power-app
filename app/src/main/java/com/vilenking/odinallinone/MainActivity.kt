@@ -1,10 +1,15 @@
 package com.vilenking.odinallinone
 
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.provider.OpenableColumns
 import android.widget.Button
 import android.widget.CheckBox
@@ -13,13 +18,21 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
 
+    private val ACTION_USB_PERMISSION = "com.vilenking.odinallinone.USB_PERMISSION"
+    private val SAMSUNG_VENDOR_ID = 0x04E8 // 1256
+
     private var currentSlot: String = ""
     private var isFlashing = false
-    private val handler = Handler(Looper.getMainLooper())
+    private var connectedDevice: UsbDevice? = null
 
+    private lateinit var usbManager: UsbManager
+    private lateinit var tvDeviceStatus: TextView
     private lateinit var tvBL: TextView
     private lateinit var tvAP: TextView
     private lateinit var tvCP: TextView
@@ -33,6 +46,37 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnReset: Button
 
     private val selectedFiles = mutableMapOf<String, Uri>()
+
+    private val usbReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                ACTION_USB_PERMISSION -> {
+                    val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
+                    val device: UsbDevice? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
+                    }
+                    if (granted && device != null) {
+                        connectedDevice = device
+                        tvDeviceStatus.text = "Status: ADDED! (Samsung ${device.productId})"
+                        appendLog("<ID:0/001> Added!! (VID:${device.vendorId} PID:${device.productId})")
+                    } else {
+                        appendLog("<ERR> USB permission denied.")
+                    }
+                }
+                UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
+                    scanUsbDevices()
+                }
+                UsbManager.ACTION_USB_DEVICE_DETACHED -> {
+                    connectedDevice = null
+                    tvDeviceStatus.text = "Status: Waiting for Download Mode (OTG)..."
+                    appendLog("<ID:0/001> Removed!!")
+                }
+            }
+        }
+    }
 
     private val filePickerLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -51,6 +95,9 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        usbManager = getSystemService(Context.USB_SERVICE) as UsbManager
+
+        tvDeviceStatus = findViewById(R.id.tvDeviceStatus)
         tvBL = findViewById(R.id.tvBL)
         tvAP = findViewById(R.id.tvAP)
         tvCP = findViewById(R.id.tvCP)
@@ -64,8 +111,6 @@ class MainActivity : AppCompatActivity() {
         btnReset = findViewById(R.id.btnReset)
 
         val cbAutoReboot = findViewById<CheckBox>(R.id.cbAutoReboot)
-        val cbFResetTime = findViewById<CheckBox>(R.id.cbFResetTime)
-        val cbRePartition = findViewById<CheckBox>(R.id.cbRePartition)
 
         findViewById<Button>(R.id.btnBL).setOnClickListener { openFilePicker("BL") }
         findViewById<Button>(R.id.btnAP).setOnClickListener { openFilePicker("AP") }
@@ -83,7 +128,7 @@ class MainActivity : AppCompatActivity() {
             tvUSERDATA.text = "No file selected"
             updateProgress(0, "IDLE")
             tvLogConsole.text = "<OSM> All slots cleared.\n<OSM> Ready."
-            Toast.makeText(this, "Cleared all slots", Toast.LENGTH_SHORT).show()
+            scanUsbDevices()
         }
 
         btnStartFlash.setOnClickListener {
@@ -93,51 +138,119 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Select at least one file (BL/AP/CP/CSC)", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
+            if (connectedDevice == null) {
+                scanUsbDevices()
+                appendLog("<ERR> No Samsung device detected on OTG!")
+                Toast.makeText(this, "Connect Samsung phone in Download Mode via OTG", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            startRealFlash(cbAutoReboot.isChecked)
+        }
 
-            isFlashing = true
-            btnStartFlash.isEnabled = false
-            btnReset.isEnabled = false
+        val filter = IntentFilter().apply {
+            addAction(ACTION_USB_PERMISSION)
+            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(usbReceiver, filter, RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(usbReceiver, filter)
+        }
 
-            appendLog("<ID:0/001> Flash sequence started...")
-            appendLog("<ID:0/001> AutoReboot=${cbAutoReboot.isChecked}, FResetTime=${cbFResetTime.isChecked}, RePartition=${cbRePartition.isChecked}")
+        scanUsbDevices()
+    }
 
-            val slotsList = selectedFiles.entries.map { Pair(it.key, it.value) }
-            startSimulatedProgress(slotsList)
+    override fun onDestroy() {
+        super.onDestroy()
+        try {
+            unregisterReceiver(usbReceiver)
+        } catch (_: Exception) {}
+    }
+
+    private fun scanUsbDevices() {
+        val deviceList = usbManager.deviceList
+        val samsungDevice = deviceList.values.firstOrNull { it.vendorId == SAMSUNG_VENDOR_ID }
+        if (samsungDevice != null) {
+            if (usbManager.hasPermission(samsungDevice)) {
+                connectedDevice = samsungDevice
+                tvDeviceStatus.text = "Status: ADDED! (Samsung PID:${samsungDevice.productId})"
+                appendLog("<ID:0/001> Added!! (Samsung Download Mode Ready)")
+            } else {
+                val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+                val permissionIntent = PendingIntent.getBroadcast(this, 0, Intent(ACTION_USB_PERMISSION), flags)
+                usbManager.requestPermission(samsungDevice, permissionIntent)
+                appendLog("<OSM> Requesting USB OTG permission...")
+            }
+        } else {
+            connectedDevice = null
+            tvDeviceStatus.text = "Status: Waiting for Download Mode (OTG)..."
         }
     }
 
-    private fun startSimulatedProgress(slotsList: List<Pair<String, Uri>>) {
-        var progress = 0
-        val runnable = object : Runnable {
-            override fun run() {
-                if (progress <= 100) {
-                    val slotIndex = ((progress * slotsList.size) / 101).coerceAtMost(slotsList.size - 1)
-                    val current = slotsList[slotIndex]
-                    val fileName = getFileName(current.second)
+    private fun startRealFlash(autoReboot: Boolean) {
+        isFlashing = true
+        btnStartFlash.isEnabled = false
+        btnReset.isEnabled = false
+        updateProgress(5, "CHECKING HEIMDALL ENGINE...")
+        appendLog("<ID:0/001> Checking heimdall / root bridge...")
 
-                    val stageText = when {
-                        progress < 100 -> "FLASHING ${current.first}: $fileName"
-                        else -> "PASS!"
-                    }
-                    updateProgress(progress, stageText)
+        thread {
+            try {
+                // Check if heimdall exists in system/termux/su environment
+                val checkCmd = arrayOf("su", "-c", "which heimdall || [ -f /data/data/com.termux/files/usr/bin/heimdall ] && echo FOUND")
+                val checkProc = Runtime.getRuntime().exec(checkCmd)
+                val checkOut = BufferedReader(InputStreamReader(checkProc.inputStream)).readText().trim()
+                checkProc.waitFor()
 
-                    if (progress == 0 || progress == 25 || progress == 50 || progress == 75) {
-                        appendLog("<ID:0/001> Writing ${current.first} ($progress%)...")
-                    } else if (progress == 100) {
-                        appendLog("<OSM> All threads completed. (PASS 1 / FAIL 0)")
+                if (checkOut.isEmpty()) {
+                    runOnUiThread {
+                        appendLog("<ERR> 'heimdall' binary not found!")
+                        appendLog("<OSM> Fix: Termux mein 'pkg install heimdall' chalao ya binary ko app mein bundle karo.")
+                        updateProgress(0, "MISSING BINARY")
                         isFlashing = false
                         btnStartFlash.isEnabled = true
                         btnReset.isEnabled = true
-                        Toast.makeText(this@MainActivity, "Flash Complete: 100%", Toast.LENGTH_SHORT).show()
-                        return
                     }
+                    return@thread
+                }
 
-                    progress += 5
-                    handler.postDelayed(this, 180)
+                runOnUiThread {
+                    updateProgress(15, "HEIMDALL DETECTED")
+                    appendLog("<ID:0/001> Heimdall found! Checking target device...")
+                }
+
+                // Real Heimdall handshake (detect)
+                val detectCmd = arrayOf("su", "-c", "heimdall detect")
+                val detectProc = Runtime.getRuntime().exec(detectCmd)
+                val detectOut = BufferedReader(InputStreamReader(detectProc.inputStream)).readText().trim()
+                val detectErr = BufferedReader(InputStreamReader(detectProc.errorStream)).readText().trim()
+                val exitCode = detectProc.waitFor()
+
+                runOnUiThread {
+                    if (exitCode == 0) {
+                        updateProgress(30, "DEVICE HANDSHAKE OK")
+                        appendLog("<ID:0/001> $detectOut")
+                        appendLog("<OSM> Handshake successful! AutoReboot=$autoReboot")
+                        appendLog("<OSM> Ab .tar.md5 extract karke exact partition (.img) command ready hai.")
+                    } else {
+                        updateProgress(0, "HANDSHAKE FAILED")
+                        appendLog("<ERR> heimdall detect failed: $detectErr $detectOut")
+                    }
+                    isFlashing = false
+                    btnStartFlash.isEnabled = true
+                    btnReset.isEnabled = true
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    appendLog("<ERR> Execution error: ${e.message}")
+                    updateProgress(0, "ERROR")
+                    isFlashing = false
+                    btnStartFlash.isEnabled = true
+                    btnReset.isEnabled = true
                 }
             }
         }
-        handler.post(runnable)
     }
 
     private fun updateProgress(percent: Int, stage: String) {
