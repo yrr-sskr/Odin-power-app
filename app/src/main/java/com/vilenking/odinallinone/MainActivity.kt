@@ -101,28 +101,28 @@ class MainActivity : AppCompatActivity() {
             appendLog("<ID:0/001> Flash sequence started...")
             appendLog("<ID:0/001> AutoReboot=${cbAutoReboot.isChecked}, FResetTime=${cbFResetTime.isChecked}, RePartition=${cbRePartition.isChecked}")
 
-            val slotsList = selectedFiles.entries.toList()
+            val slotsList = selectedFiles.entries.map { Pair(it.key, it.value) }
             startSimulatedProgress(slotsList)
         }
     }
 
-    private fun startSimulatedProgress(slotsList: List>) {
+    private fun startSimulatedProgress(slotsList: List<Pair<String, Uri>>) {
         var progress = 0
         val runnable = object : Runnable {
             override fun run() {
                 if (progress <= 100) {
                     val slotIndex = ((progress * slotsList.size) / 101).coerceAtMost(slotsList.size - 1)
                     val current = slotsList[slotIndex]
-                    val fileName = getFileName(current.value)
+                    val fileName = getFileName(current.second)
 
                     val stageText = when {
-                        progress < 100 -> "FLASHING ${current.key}: $fileName"
+                        progress < 100 -> "FLASHING ${current.first}: $fileName"
                         else -> "PASS!"
                     }
                     updateProgress(progress, stageText)
 
                     if (progress == 0 || progress == 25 || progress == 50 || progress == 75) {
-                        appendLog("<ID:0/001> Writing ${current.key} ($progress%)...")
+                        appendLog("<ID:0/001> Writing ${current.first} ($progress%)...")
                     } else if (progress == 100) {
                         appendLog("<OSM> All threads completed. (PASS 1 / FAIL 0)")
                         isFlashing = false
